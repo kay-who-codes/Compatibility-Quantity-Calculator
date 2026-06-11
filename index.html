@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compatibility Quantity Calculator</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #121212;
+    color: #e0e0e0;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .card {
+    background: #1e1e1e;
+    border-radius: 12px;
+    padding: 24px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+  h1 {
+    font-size: 1.4rem;
+    margin-top: 0;
+    margin-bottom: 16px;
+    color: #ffffff;
+    text-align: center;
+  }
+  label {
+    display: block;
+    margin-top: 14px;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+    color: #b0b0b0;
+  }
+  input, select {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #333;
+    background: #2a2a2a;
+    color: #fff;
+    font-size: 1rem;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: #6c5ce7;
+  }
+  button {
+    width: 100%;
+    margin-top: 20px;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #6c5ce7;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  button:hover { background: #5a4bd1; }
+  .result {
+    margin-top: 20px;
+    padding: 16px;
+    background: #2a2a2a;
+    border-radius: 8px;
+  }
+  .result-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 8px 0;
+    border-bottom: 1px solid #3a3a3a;
+  }
+  .result-row:last-child { border-bottom: none; }
+  .result-row .place {
+    font-size: 0.85rem;
+    color: #999;
+  }
+  .result-row .number {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #00e0a4;
+    word-break: break-word;
+    text-align: right;
+  }
+  .summary {
+    margin-top: 12px;
+    padding: 16px;
+    background: #2a2a2a;
+    border-radius: 8px;
+    border: 1px solid #6c5ce7;
+  }
+  .summary .result-row .number.bad {
+    color: #ff6b6b;
+  }
+  .note {
+    font-size: 0.75rem;
+    color: #777;
+    text-align: center;
+    margin-top: 14px;
+  }
+
+  /* Styles for dynamic reduction bases */
+  .reduction-group {
+    background: #252525;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+    position: relative;
+    border-left: 3px solid #6c5ce7;
+  }
+  .reduction-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .reduction-label {
+    font-size: 0.8rem;
+    color: #aaa;
+    font-weight: 500;
+  }
+  .remove-btn {
+    background: #ff4444;
+    border: none;
+    color: white;
+    font-size: 0.7rem;
+    padding: 4px 8px;
+    border-radius: 20px;
+    cursor: pointer;
+    width: auto;
+    margin-top: 0;
+    transition: background 0.2s;
+    font-weight: normal;
+  }
+  .remove-btn:hover {
+    background: #cc0000;
+  }
+  .add-btn {
+    background: #2a2a2a;
+    border: 1px dashed #6c5ce7;
+    color: #6c5ce7;
+    margin-top: 8px;
+    padding: 8px;
+    font-size: 0.85rem;
+  }
+  .add-btn:hover {
+    background: #333;
+    border-color: #8b7af0;
+  }
+  .reduction-input {
+    margin-top: 4px;
+  }
+  .reduction-input input {
+    margin-top: 4px;
+  }
+  .reductions-container {
+    margin-bottom: 8px;
+  }
+  .placeholder-text {
+    color: #666;
+    font-style: italic;
+    text-align: center;
+    font-size: 0.8rem;
+    padding: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🌍 Compatibility Quantity Calculator</h1>
+
+  <label for="sex">Your Sex (filters to opposite/compatible group)</label>
+  <select id="sex">
+    <option value="none">No filter (100%)</option>
+    <option value="male">Male (50%)</option>
+    <option value="female">Female (50%)</option>
+  </select>
+
+  <label>Reduction Bases — % removed (e.g. age range, shared values, location, interests)</label>
+  <div id="reductionsContainer" class="reductions-container">
+    <!-- Dynamic reduction groups will appear here -->
+  </div>
+  <button id="addReductionBtn" class="add-btn">+ Add Reduction Basis</button>
+
+  <div class="result" id="result"></div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="note">All reductions are applied as successive percentage cuts. Add as many reduction bases as you like.</div>
+</div>
+
+<script>
+const populations = [
+  { label: 'World', value: 8500000000 },
+  { label: 'United Kingdom', value: 68180606 },
+  { label: 'Scotland', value: 5479700 },
+  { label: 'Glasgow', value: 650300 }
+];
+
+// Store reduction values dynamically
+let reductionValues = []; // array of numbers, initially empty
+
+// Helper: Get current sex filter value
+function getSexFactor() {
+  const sex = document.getElementById('sex').value;
+  if (sex === 'male' || sex === 'female') {
+    return 0.5;
+  }
+  return 1;
+}
+
+// Helper: Get current total reduction factor from all dynamic reductions
+function getReductionFactor() {
+  let factor = 1;
+  for (let i = 0; i < reductionValues.length; i++) {
+    const percent = reductionValues[i];
+    // Only apply reduction if percent is a valid number and greater than 0
+    // Empty/NaN values are treated as 0% reduction (no effect)
+    if (!isNaN(percent) && percent > 0) {
+      factor *= (1 - (percent / 100));
+    }
+  }
+  return factor;
+}
+
+// Main calculation function (exactly same logic as original, but uses dynamic reductions)
+function calculate() {
+  const sexFactor = getSexFactor();
+  const reductionFactor = getReductionFactor();
+  
+  // Original calculation pattern: factor = sexFactor * (1 - r1/100) * (1 - r2/100) * ...
+  let factor = sexFactor * reductionFactor;
+  
+  // Ensure no negative or weird floating issues
+  factor = Math.max(0, Math.min(1, factor));
+  
+  const resultDiv = document.getElementById('result');
+  resultDiv.innerHTML = populations.map(p => {
+    const result = Math.max(0, Math.round(p.value * factor));
+    return `<div class="result-row">
+      <span class="place">${p.label}</span>
+      <span class="number">${result.toLocaleString()}</span>
+    </div>`;
+  }).join('');
+  
+  const compatiblePct = Math.max(0, factor * 100);
+  const notCompatiblePct = Math.min(100, 100 - compatiblePct);
+  
+  const summaryDiv = document.getElementById('summary');
+  summaryDiv.innerHTML = `
+    <div class="result-row">
+      <span class="place">Compatible with</span>
+      <span class="number">${compatiblePct.toFixed(4)}%</span>
+    </div>
+    <div class="result-row">
+      <span class="place">Not compatible with</span>
+      <span class="number bad">${notCompatiblePct.toFixed(4)}%</span>
+    </div>`;
+}
+
+// Function to create a new reduction group DOM element and attach listeners
+function createReductionGroup(index) {
+  const groupDiv = document.createElement('div');
+  groupDiv.className = 'reduction-group';
+  groupDiv.setAttribute('data-index', index);
+  
+  const headerDiv = document.createElement('div');
+  headerDiv.className = 'reduction-header';
+  
+  const labelSpan = document.createElement('span');
+  labelSpan.className = 'reduction-label';
+  labelSpan.textContent = `Reduction Basis ${index + 1}`;
+  
+  const removeBtn = document.createElement('button');
+  removeBtn.textContent = '✕ Remove';
+  removeBtn.className = 'remove-btn';
+  removeBtn.setAttribute('type', 'button');
+  
+  headerDiv.appendChild(labelSpan);
+  headerDiv.appendChild(removeBtn);
+  
+  const inputDiv = document.createElement('div');
+  inputDiv.className = 'reduction-input';
+  
+  const inputField = document.createElement('input');
+  inputField.type = 'number';
+  inputField.placeholder = '0';
+  inputField.min = '0';
+  inputField.max = '100';
+  inputField.step = '0.01';
+  // IMPORTANT: No pre-entered zero - set value to empty string
+  // This removes the default "0" from the box while keeping placeholder visible
+  inputField.value = '';
+  
+  inputDiv.appendChild(inputField);
+  groupDiv.appendChild(headerDiv);
+  groupDiv.appendChild(inputDiv);
+  
+  // Event: remove this reduction basis
+  removeBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    // Remove from array
+    reductionValues.splice(index, 1);
+    // Re-render all groups to keep indices consistent
+    renderAllReductionGroups();
+    calculate();
+  });
+  
+  // Event: update value on input
+  inputField.addEventListener('input', (e) => {
+    let val = parseFloat(e.target.value);
+    // Store the value (allow empty/NaN to be represented as undefined for 0% effect)
+    if (isNaN(val)) {
+      reductionValues[index] = NaN;  // Mark as not a number → treat as 0% reduction
+    } else {
+      if (val < 0) val = 0;
+      if (val > 100) val = 100;
+      reductionValues[index] = val;
+      inputField.value = val; // sync corrected value back to input
+    }
+    calculate();
+  });
+  
+  inputField.addEventListener('change', (e) => {
+    let val = parseFloat(e.target.value);
+    if (isNaN(val)) {
+      reductionValues[index] = NaN;
+      inputField.value = '';  // keep empty for clean UX
+    } else {
+      if (val < 0) val = 0;
+      if (val > 100) val = 100;
+      reductionValues[index] = val;
+      inputField.value = val;
+    }
+    calculate();
+  });
+  
+  return groupDiv;
+}
+
+// Render all reduction groups based on reductionValues array
+function renderAllReductionGroups() {
+  const container = document.getElementById('reductionsContainer');
+  if (!container) return;
+  
+  // Clear container
+  container.innerHTML = '';
+  
+  if (reductionValues.length === 0) {
+    // Show a subtle placeholder message
+    const placeholder = document.createElement('div');
+    placeholder.className = 'placeholder-text';
+    placeholder.textContent = '✨ No reduction bases yet. Click "Add Reduction Basis" to start filtering.';
+    container.appendChild(placeholder);
+  } else {
+    for (let i = 0; i < reductionValues.length; i++) {
+      const group = createReductionGroup(i);
+      container.appendChild(group);
+      
+      // After appending, set the input value to match stored value (could be NaN or number)
+      const inputField = group.querySelector('input');
+      if (inputField) {
+        const storedVal = reductionValues[i];
+        // If stored value is NaN, empty string (clean); otherwise display the number
+        if (isNaN(storedVal)) {
+          inputField.value = '';
+        } else {
+          inputField.value = storedVal;
+        }
+      }
+    }
+  }
+}
+
+// Add a new reduction basis (empty, no pre-entered zero)
+function addReductionBasis() {
+  reductionValues.push(NaN); // add new empty reduction (treated as 0% effect)
+  renderAllReductionGroups();
+  calculate(); // recalc with new factor (no change since NaN is ignored)
+}
+
+reductionValues = [NaN, NaN];
+
+// Set up sex select listener
+document.getElementById('sex').addEventListener('change', () => calculate());
+document.getElementById('sex').addEventListener('input', () => calculate());
+
+// Set up add button
+const addBtn = document.getElementById('addReductionBtn');
+if (addBtn) {
+  addBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    addReductionBasis();
+  });
+}
+
+// Render initial reduction groups (two empty bases with no pre-filled zero)
+renderAllReductionGroups();
+
+// Initial calculation to populate results (no reductions applied, so factor = sex factor only)
+calculate();
+
+</body>
+</html>
